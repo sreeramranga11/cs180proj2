@@ -1,0 +1,14 @@
+{
+  "oraple": {
+    "blend": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/oraple/blend_result.png",
+    "stack_montage": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/oraple/stack_montage.png"
+  },
+  "fish_bird_dual_object_split": {
+    "blend": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/fish_bird_dual_object_split/blend_result.png",
+    "stack_montage": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/fish_bird_dual_object_split/stack_montage.png"
+  },
+  "hand_goat_insert": {
+    "blend": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/hand_goat_insert/insert_result.png",
+    "stack_montage": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/stacks/hand_goat_insert/stack_montage.png"
+  }
+}

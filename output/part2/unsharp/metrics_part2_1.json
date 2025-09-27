@@ -1,0 +1,57 @@
+{
+  "unsharp_cases": {
+    "taj_blurry.jpg": {
+      "sigma": 1.2,
+      "kernel_size": 11,
+      "amount": 1.4,
+      "combined_kernel_mse": 1.7734737971091322e-31,
+      "amount_sweep": {
+        "alpha_0.6": 1.0248827972128717e-31,
+        "alpha_1.0": 9.302604372499767e-32,
+        "alpha_1.4": 1.7734737971091322e-31,
+        "alpha_2.0": 2.201767906235753e-31
+      }
+    },
+    "blurry1.JPG": {
+      "sigma": 1.1,
+      "kernel_size": 9,
+      "amount": 1.3,
+      "combined_kernel_mse": 1.438653948391061e-32
+    },
+    "blurry2.jpeg": {
+      "sigma": 1.0,
+      "kernel_size": 9,
+      "amount": 1.2,
+      "combined_kernel_mse": 1.2514942076979988e-32
+    },
+    "blurry3.png": {
+      "sigma": 1.5,
+      "kernel_size": 13,
+      "amount": 1.5,
+      "combined_kernel_mse": 2.538361999404016e-31
+    },
+    "blurry4.png": {
+      "sigma": 1.3,
+      "kernel_size": 11,
+      "amount": 1.4,
+      "combined_kernel_mse": 1.8890729001431974e-31
+    },
+    "blurry5.jpg": {
+      "sigma": 1.1,
+      "kernel_size": 9,
+      "amount": 1.3,
+      "combined_kernel_mse": 3.894630063875526e-32
+    }
+  },
+  "sharp_evaluation": {
+    "blur_sigma": 1.4,
+    "blur_size": 11,
+    "unsharp_sigma": 1.4,
+    "unsharp_size": 11,
+    "amount": 3.5,
+    "mse_original_vs_blur": 0.0020287219231044005,
+    "mse_original_vs_resharp": 0.0013376133092123615,
+    "psnr_original_vs_blur": 26.927774776279204,
+    "psnr_original_vs_resharp": 28.73669418666474
+  }
+}

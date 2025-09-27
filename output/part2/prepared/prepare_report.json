@@ -1,0 +1,14 @@
+{
+  "fish_bird": {
+    "pair": "fish_bird",
+    "A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/fish_bird/fish_bird_A_prepared.png",
+    "B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/fish_bird/fish_bird_B_prepared.png",
+    "mask": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/fish_bird/fish_bird_mask_irregular.png"
+  },
+  "hand_goat": {
+    "pair": "hand_goat",
+    "A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/hand_goat/hand_goat_A_prepared.png",
+    "B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/hand_goat/hand_goat_B_prepared.png",
+    "mask": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/prepared/hand_goat/hand_goat_mask_oval.png"
+  }
+}

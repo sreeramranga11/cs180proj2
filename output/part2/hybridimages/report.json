@@ -1,0 +1,31 @@
+{
+  "derek_nutmeg": {
+    "aligned_A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/derek_nutmeg_alignedA.png",
+    "aligned_B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/derek_nutmeg_alignedB.png",
+    "lowA": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/derek_nutmeg_lowA.png",
+    "highB_view": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/derek_nutmeg_highB_view.png",
+    "hybrid": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/derek_nutmeg_hybrid.png"
+  },
+  "pair1": {
+    "aligned_A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_alignedA.png",
+    "aligned_B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_alignedB.png",
+    "lowA": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_lowA.png",
+    "highB_view": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_highB_view.png",
+    "hybrid": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_hybrid.png",
+    "frequency_analysis": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair1_frequency_analysis.png"
+  },
+  "pair2": {
+    "aligned_A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair2_alignedA.png",
+    "aligned_B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair2_alignedB.png",
+    "lowA": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair2_lowA.png",
+    "highB_view": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair2_highB_view.png",
+    "hybrid": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair2_hybrid.png"
+  },
+  "pair3": {
+    "aligned_A": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair3_alignedA.png",
+    "aligned_B": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair3_alignedB.png",
+    "lowA": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair3_lowA.png",
+    "highB_view": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair3_highB_view.png",
+    "hybrid": "/Users/sreeramranga/Documents/GitHub/cs180proj2/output/part2/hybridimages/pair3_hybrid.png"
+  }
+}

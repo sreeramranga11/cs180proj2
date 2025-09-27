@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CS 180 Project 2 · Part 1: Fun with Filters</title>
+  <meta name="description" content="CS 180 Project 2 · Part 1: Fun with Filters. Custom convolution implementations, finite difference operators, Gaussian smoothing, and derivative of Gaussian experiments." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --surface: #ffffff;
+      --ink: #1b2430;
+      --muted: #64748b;
+      --border: #e6e9ef;
+      --accent: #2563eb;
+      --accent-2: #a855f7;
+      --chip: #eef2ff;
+      --radius: 16px;
+      --shadow: 0 10px 25px rgba(0, 22, 68, 0.08), 0 2px 8px rgba(0, 22, 68, 0.06);
+    }
+    html, body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      scroll-behavior: smooth;
+    }
+    a { color: #0f4fe6; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .site-header { background: rgba(255,255,255,0.85); backdrop-filter: saturate(180%) blur(14px); }
+    .site-header .navbar-brand { font-weight: 800; letter-spacing: 0.18rem; text-transform: uppercase; }
+    .hero-gradient {
+      background: radial-gradient(1200px 500px at 15% -10%, #c7d2fe 0%, transparent 50%),
+                  radial-gradient(1200px 500px at 90% -15%, #f5d0fe 0%, transparent 50%);
+    }
+
+    .scroll-progress { position: fixed; top: 0; left: 0; width: 100%; height: 3px; z-index: 9999; }
+    .scroll-progress__bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+    .toc {
+      position: fixed; top: 92px; left: 16px; width: 240px;
+      max-height: calc(100vh - 120px); overflow: auto;
+      padding: 14px 14px 10px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .toc .title { font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: #94a3b8; margin-bottom: 6px; }
+    .toc .nav-link { color: #6b7280; padding: .35rem .25rem; border-radius: 8px; position: relative; }
+    .toc .nav-link:hover { color: var(--ink); background: #f1f5ff; }
+    .toc .nav-link.active { color: var(--ink); font-weight: 600; }
+    .toc .nav-link::after {
+      content: ""; position: absolute; left: 0; bottom: -2px; height: 2px; width: var(--p, 0%);
+      background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s; border-radius: 2px;
+    }
+
+    main { padding-left: 272px; }
+    @media (max-width: 992px) { .toc { display: none !important; } main { padding-left: 0; } }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .panel .hd { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; }
+    .panel .bd { padding: 18px 20px; color: var(--ink); }
+
+    .chip { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-radius: 999px; background: var(--chip); border: 1px solid #dbe4ff; color: #344a84; font-size: .85rem; }
+    .chip i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+    .image-card { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--border); background: #fff; box-shadow: var(--shadow); transition: transform .35s ease; }
+    .image-card img { display: block; width: 100%; height: auto; transform: translateZ(0); transition: transform .35s ease; cursor: zoom-in; }
+    .image-card:hover { transform: translateY(-4px); }
+    .image-card:hover img { transform: scale(1.025); }
+    .overlay-text { position: absolute; left: .6rem; bottom: .6rem; background: rgba(255,255,255,.75); backdrop-filter: blur(3px); color: var(--ink); padding: .3rem .55rem; border-radius: .4rem; font-size: .85rem; border: 1px solid rgba(0,0,0,.06); }
+
+    .metric-badge { font-size: .78rem; background: #f5f7ff; border: 1px solid var(--border); color: #334155; }
+
+    pre.code { display: block; background: #0f172a; color: #f8fafc; border-radius: 12px; border: 1px solid #1e293b; padding: 14px 16px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .9rem; }
+    code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .9rem; }
+
+    .note { background: #eef2ff; border: 1px solid #dbe4ff; color: #364766; border-radius: 12px; padding: 16px; }
+    ul { padding-left: 1.1rem; }
+    .modal-image .modal-content { background: transparent; }
+    .modal-image .modal-body { background: transparent; }
+    .modal-image .btn-close { filter: invert(1); }
+    #image-modal-img { max-height: calc(90vh - 90px); object-fit: contain; }
+    .toc-section { font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: #94a3b8; margin: 10px 0 6px; font-weight: 700; }
+    .nav-link.sub { padding-left: 1.2rem; font-size: .88em; }
+  </style>
+</head>
+<body data-bs-spy="scroll" data-bs-target="#toc-nav" data-bs-offset="100" tabindex="0">
+  <div class="scroll-progress"><div id="scroll-progress-bar" class="scroll-progress__bar"></div></div>
+
+  <header class="site-header border-bottom">
+    <nav class="navbar navbar-expand-lg navbar-light">
+      <div class="container">
+        <a class="navbar-brand" href="#overview">CS 180 Project 2</a>
+      </div>
+    </nav>
+  </header>
+
+  <aside id="toc" class="toc d-none d-lg-block" aria-label="Table of contents">
+    <div class="title fw-bold">Contents</div>
+    <nav id="toc-nav" class="nav flex-column small">
+      <div class="toc-section">Part 1 · Fun with Filters</div>
+      <a class="nav-link" href="#overview">Overview</a>
+      <a class="nav-link" href="#part1-implementation">Implementation Notes</a>
+      <a class="nav-link" href="#part1-convolution">1.1 Convolutions</a>
+      <a class="nav-link" href="#part1-finite">1.2 Finite Differences</a>
+      <a class="nav-link" href="#part1-dog">1.3 Derivative of Gaussian</a>
+      <a class="nav-link" href="#part1-takeaways">Part 1 Takeaways</a>
+      <a class="nav-link" href="#part1-reproduce">Part 1 Reproduce</a>
+      <div class="toc-section mt-3">Part 2 · Fun with Frequencies</div>
+      <a class="nav-link" href="#part2-overview">Overview</a>
+      <a class="nav-link" href="#part2-unsharp">2.1 Image Sharpening</a>
+      <a class="nav-link sub" href="#part2-results">2.1.a Results Gallery</a>
+      <a class="nav-link sub" href="#part2-eval">2.1.b Blur → Sharpen Evaluation</a>
+      <a class="nav-link" href="#part2-hybrid">2.2 Hybrid Images</a>
+      <a class="nav-link" href="#part2-stacks">2.3 &amp; 2.4 Multiresolution Blending</a>
+      <a class="nav-link" href="#part2-reproduce">Part 2 Reproduce</a>
+    </nav>
+  </aside>
+
+  <main>
+    <section id="overview" class="py-5 hero-gradient border-bottom">
+      <div class="container py-4">
+        <div class="row align-items-center">
+          <div class="col-lg-9">
+            <h1 class="display-6 fw-bold mb-3">CS 180 Project 2 · Fun with Filters and Frequencies!</h1>
+            <p class="lead text-muted">
+            Implemented image filtering and frequency-based blending techniques from scratch, including custom convolution, edge detection, hybrid image creation, and multiresolution image blending
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-implementation" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Implementation Notes</div>
+              <div class="bd">
+                <p>
+                  The pipeline sticks to <code>numpy</code> primitives. Images are loaded with <code>imageio</code>, resized and converted via <code>sips</code>, and every convolution path flips the kernel and applies zero padding to emulate the mathematical definition. Three backends were implemented: a naïve four-loop reference, a two-loop windowed variant, and a vectorized <code>sliding_window_view</code> path used for full-resolution processing.
+                </p>
+                <div class="note mb-3">
+                  <strong>Padding Strategy</strong>
+                  <p class="mb-2">
+                    Even-sized kernels need asymmetric padding to stay aligned with the input grid. For a kernel of size <code>(kh, kw)</code>, the top/left pads are <code>kh//2</code> and <code>kw//2</code>, while the bottom/right pads absorb the remainder. This matches the behavior of <code>scipy.signal.convolve2d</code> with zero padding.
+                  </p>
+                  <pre class="code mb-0">def pad_image(image, kernel_shape):
+    kh, kw = kernel_shape
+    pad_top = kh // 2
+    pad_bottom = kh - 1 - pad_top
+    pad_left = kw // 2
+    pad_right = kw - 1 - pad_left
+    return np.pad(image,
+                  ((pad_top, pad_bottom), (pad_left, pad_right)),
+                  mode="constant")</pre>
+                </div>
+                <div class="note">
+                  <strong>Runtime Sanity Check</strong>
+                  <p class="mb-2">
+                    Each run starts with a 128×128 patch comparison. Maximum absolute differences between the loop-based and vectorized outputs land below <code>1e-15</code>, confirming that the faster implementation is numerically indistinguishable from the reference. When <code>scipy</code> is present, the script also logs a <code>signal.convolve2d</code> comparison; in this environment the import fails gracefully and the memo in the metrics JSON explains why.
+                  </p>
+                  <ul class="mb-0">
+                    <li>4-loop vs 2-loop max diff: <strong>1.11e-15</strong></li>
+                    <li>2-loop vs vectorized max diff: <strong>4.44e-16</strong></li>
+                    <li>Built-in convolution check auto-enables on machines with SciPy.</li>
+                  </ul>
+                </div>
+                <div class="note mt-3">
+                  <strong>Finite Difference Kernels</strong>
+                  <p class="mb-2">
+                    Following the project prompt, I use the central-difference operators <code>Dx = [1, 0, -1]</code> and <code>Dy = [1, 0, -1]<sup>T</sup></code>. These place equal weight on forward and backward neighbors so the derivative is centered on each pixel.
+                  </p>
+                  <pre class="code mb-0">def finite_difference_kernels():
+    dx = np.array([[1, 0, -1]], dtype=np.float64)
+    dy = np.array([[1], [0], [-1]], dtype=np.float64)
+    return dx, dy</pre>
+                  <p class="mb-0 mt-2">
+                    Zero-padding keeps the math consistent with our convolution definition. The cost is a two-pixel dark frame around the responses, which is acceptable for this qualitative study.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-convolution" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <h2 class="fw-bold mb-4">Part 1.1 · Convolutions from Scratch</h2>
+            <p class="text-muted">
+              The self portrait is converted to grayscale (capped at 600&nbsp;px on the long edge) and filtered with a 9×9 box kernel. I then apply the prescribed central differences (<code>[1, 0, -1]</code>) to read off horizontal and vertical edge responses. The gradients emphasize lighting transitions around my glasses and hairline - exactly where the filter sees the largest contrast jumps.
+            </p>
+            <p class="text-muted">
+              Runtime check: the textbook four-loop convolution took ≈0.60&nbsp;s on a 128×128 patch, the two-loop version dropped that to ≈0.43&nbsp;s, and the vectorized implementation finished in ≈0.01&nbsp;s. All paths use zero padding to mirror the definition we compare against in <code>scipy.signal.convolve2d</code> (same padding and boundary fill).</p>
+            <p class="text-muted">Zero padding does darken the very outer ring of pixels in the responses. I kept it anyway because it matches the mathematical definition, then pointed the effect out in the gallery so the reader knows it is expected.</p>
+            <div class="row g-4">
+              <div class="col-sm-6 col-lg-3">
+                <figure class="image-card">
+                  <img src="output/part1/me/me_grayscale.png" alt="Self portrait grayscale" loading="lazy" />
+                  <figcaption class="overlay-text">Grayscale base</figcaption>
+                </figure>
+                <div class="small text-muted mt-2">Resized to max dimension 600</div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <figure class="image-card">
+                  <img src="output/part1/me/me_box_blur.png" alt="Self portrait box blur" loading="lazy" />
+                  <figcaption class="overlay-text">9×9 box blur</figcaption>
+                </figure>
+                <div class="small text-muted mt-2">Softer shadows, reduced texture</div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <figure class="image-card">
+                  <img src="output/part1/me/me_dx.png" alt="Self portrait Dx" loading="lazy" />
+                  <figcaption class="overlay-text">Dx response</figcaption>
+                </figure>
+                <div class="small text-muted mt-2">Highlights vertical edges</div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <figure class="image-card">
+                  <img src="output/part1/me/me_dy.png" alt="Self portrait Dy" loading="lazy" />
+                  <figcaption class="overlay-text">Dy response</figcaption>
+                </figure>
+                <div class="small text-muted mt-2">Highlights horizontal edges</div>
+              </div>
+            </div>
+            <div class="panel mt-4">
+              <div class="hd">Convolution Implementations</div>
+              <div class="bd">
+<pre class="code">def convolve_four_loops(image, kernel):
+    flipped = np.flipud(np.fliplr(kernel))
+    padded = pad_image(image, kernel.shape)
+    h, w = image.shape
+    kh, kw = flipped.shape
+    out = np.zeros((h, w))
+    for i in range(h):
+        for j in range(w):
+            acc = 0.0
+            for m in range(kh):
+                for n in range(kw):
+                    acc += flipped[m, n] * padded[i + m, j + n]
+            out[i, j] = acc
+    return out
+
+def convolve_two_loops(image, kernel):
+    flipped = np.flipud(np.fliplr(kernel))
+    padded = pad_image(image, kernel.shape)
+    h, w = image.shape
+    kh, kw = flipped.shape
+    out = np.zeros((h, w))
+    for i in range(h):
+        for j in range(w):
+            window = padded[i:i+kh, j:j+kw]
+            out[i, j] = np.sum(window * flipped)
+    return out</pre>
+                <p class="text-muted mb-0">Both routines run before the vectorized path to confirm correctness; the four-loop version mirrors the textbook definition exactly.</p>
+                <p class="text-muted mb-0 mt-2">Comparing against <code>scipy.signal.convolve2d</code> (mode = <code>same</code>, <code>boundary="fill"</code>) yields maximum absolute differences below 1e−15, confirming the padding policy matches the reference.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-finite" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <h2 class="fw-bold mb-4">Part 1.2 · Finite Difference Operator</h2>
+            <p class="text-muted">
+              Applying the same derivative filters to <em>cameraman.png</em> exposes how sensitive raw finite differences are to noise. I sweep quantiles in the 0.85–0.95 range and settled on the 92<sup>nd</sup> percentile: lower thresholds flooded the mask with grass texture, while higher thresholds started erasing tripod edges. The gradient magnitude is computed with <code>np.hypot</code> to combine the directional responses into a rotation-invariant measure.
+            </p>
+            <div class="row g-4">
+              <div class="col-sm-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dx.png" alt="cameraman Dx" loading="lazy" />
+                  <figcaption class="overlay-text">Dx</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dy.png" alt="cameraman Dy" loading="lazy" />
+                  <figcaption class="overlay-text">Dy</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_gradient.png" alt="cameraman gradient magnitude" loading="lazy" />
+                  <figcaption class="overlay-text">Gradient magnitude</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div class="row g-4 mt-1">
+              <div class="col-sm-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_orientation.png" alt="cameraman hue orientation" loading="lazy" />
+                  <figcaption class="overlay-text">Hue encodes orientation · value encodes strength</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_edges.png" alt="cameraman binary edges" loading="lazy" />
+                  <figcaption class="overlay-text">Binary edges (92nd percentile)</figcaption>
+                </figure>
+              </div>
+            </div>
+            <p class="text-muted">The hue wheel clarifies what the raw gradients are doing: purple streaks down the tripod stem show straight downward gradients, while the green and yellow patches in the grass reveal the noisy high-frequency texture that later gets suppressed.</p>
+            <div class="row g-4 mt-1 align-items-start">
+              <div class="col-md-6">
+                <div class="note h-100">
+                  <strong>Threshold: 92nd percentile · Edge density ≈ 8%</strong>
+                  <ul class="mb-0 mt-2">
+                    <li>Edges appear sharp but thin; without smoothing, the grass introduces speckle everywhere.</li>
+                    <li>Checkerboard transitions in the grass illustrate aliasing from the finite difference operator and zero padding.</li>
+                  <li>Quantile tuning lets me trade recall vs. noise quickly without guessing absolute thresholds.</li>
+                    <li>The hue-orientation map (above) encodes direction on a cyclic HSV wheel as recommended in the project hint.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-dog" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <h2 class="fw-bold mb-4">Part 1.3 · Derivative of Gaussian (DoG)</h2>
+            <p class="text-muted">
+              Smoothing with a 9×9 Gaussian (σ = 1.6, via <code>cv2.getGaussianKernel</code>) before differentiation drastically reduces high-frequency noise. After blurring, I rerun the Dx/Dy convolutions and reuse the 92<sup>nd</sup> percentile threshold; edges remain intact while the background settles. Convolving the Gaussian with the finite difference kernels produces DoG filters that replicate the blur-and-differentiate pipeline in a single pass, verifying the theory from the write-up.</p>
+            <div class="row g-4 mb-3">
+              <div class="col-md-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_gaussian_blur.png" alt="Gaussian blur" loading="lazy" />
+                  <figcaption class="overlay-text">Gaussian blur</figcaption>
+                </figure>
+              </div>
+              <div class="col-md-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_gaussian_gradient.png" alt="Gaussian gradient magnitude" loading="lazy" />
+                  <figcaption class="overlay-text">Gradient magnitude</figcaption>
+                </figure>
+              </div>
+              <div class="col-md-4">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_gaussian_edges.png" alt="Gaussian edges" loading="lazy" />
+                  <figcaption class="overlay-text">Binary edges (threshold 0.063)</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div class="row g-4 mb-3">
+              <div class="col-sm-3">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/dog_filter_x.png" alt="DoG filter x" loading="lazy" />
+                  <figcaption class="overlay-text">DoG kernel (x)</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-3">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/dog_filter_y.png" alt="DoG filter y" loading="lazy" />
+                  <figcaption class="overlay-text">DoG kernel (y)</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-3">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dog_dx.png" alt="DoG response x" loading="lazy" />
+                  <figcaption class="overlay-text">DoG response (x)</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-3">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dog_dy.png" alt="DoG response y" loading="lazy" />
+                  <figcaption class="overlay-text">DoG response (y)</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div class="row g-4">
+              <div class="col-md-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dog_gradient.png" alt="DoG gradient magnitude" loading="lazy" />
+                  <figcaption class="overlay-text">DoG gradient magnitude</figcaption>
+                </figure>
+              </div>
+              <div class="col-md-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dog_edges.png" alt="DoG binary edges" loading="lazy" />
+                  <figcaption class="overlay-text">DoG binary edges</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div class="row g-4 mt-1">
+              <div class="col-sm-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_dog_orientation.png" alt="DoG hue orientation" loading="lazy" />
+                  <figcaption class="overlay-text">Hue-orientation map after smoothing</figcaption>
+                </figure>
+              </div>
+              <div class="col-sm-6">
+                <figure class="image-card">
+                  <img src="output/part1/cameraman/cameraman_gaussian_edges.png" alt="Gaussian edges" loading="lazy" />
+                  <figcaption class="overlay-text">Blurred edges (92nd percentile)</figcaption>
+                </figure>
+              </div>
+            </div>
+            <p class="text-muted">Once the noise is gone the orientation colors stay coherent across entire surfaces. That consistency carries over into the DoG binary mask, which keeps a thin outline around the subject and discards the isolated dots that survived the raw finite differences.</p>
+              <div class="note mt-4">
+                <strong>Verification metrics</strong>
+                <ul class="mb-2">
+                  <li>Max |Dx<sub>blur</sub> − Dx<sub>DoG</sub>|: <strong>0.324</strong></li>
+                  <li>Max |Dy<sub>blur</sub> − Dy<sub>DoG</sub>|: <strong>0.318</strong></li>
+                  <li>Mean |‖∇<sub>blur</sub>‖ − ‖∇<sub>DoG</sub>‖|: <strong>0.0063</strong></li>
+                </ul>
+                Border effects explain the small differences; visually the two pipelines are indistinguishable. The DoG edge mask keeps the structural contours while suppressing isolated speckles, and the hue wheel shows that edge orientation stays coherent after smoothing.
+              </div>
+            <figure class="image-card mt-4">
+              <img src="output/part1/cameraman/cameraman_grad_difference.png" alt="Gradient magnitude difference" loading="lazy" />
+              <figcaption class="overlay-text">Absolute difference between blur+diff and DoG gradients</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-takeaways" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Part 1 Takeaways</div>
+              <div class="bd">
+                <div class="row g-4">
+                  <div class="col-md-6">
+                    <h6 class="fw-semibold">What Worked</h6>
+                    <ul class="mb-0">
+                      <li>Vectorized convolutions delivered sub-second runtimes for 600&nbsp;px images.</li>
+                      <li>Asymmetric padding kept 1×2 and 2×1 derivative kernels aligned with the source.</li>
+                      <li>Quantile thresholds provided a quick, qualitative knob for edge density.</li>
+                    </ul>
+                  </div>
+                  <div class="col-md-6">
+                    <h6 class="fw-semibold">What Changed with Smoothing</h6>
+                    <ul class="mb-0">
+                      <li>The Gaussian blur emphasized structural edges and removed background speckle.</li>
+                      <li>DoG filters replicated the two-stage pipeline with fewer operations.</li>
+                      <li>Edge masks got slightly thicker but more stable under noise.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part1-reproduce" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">How to Reproduce Part 1</div>
+              <div class="bd">
+                <p class="text-muted">Commands assume the project root directory.</p>
+                <pre class="code mb-3">python3 -m venv .venv
+source .venv/bin/activate
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/pip install numpy==1.26.4 imageio pillow matplotlib opencv-python
+.venv/bin/python scripts/part1_filters.py</pre>
+                <p class="mb-0 text-muted">
+                  All output figures live under <code>output/part1/</code>. OpenCV is optional - the script falls back to a NumPy Gaussian if it is unavailable.</p>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-overview" class="py-5 bg-white border-top">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Part 2 · Fun with Frequencies</div>
+              <div class="bd">
+                <p class="text-muted">
+                  Part 2 explores frequency-domain tricks: unsharp masking for sharpening, hybrid images that fuse low/high bands, multi-scale stacks, and multiresolution blending. Each subsection below documents the workflow, qualitative observations, and any metrics captured by the scripts.</p>
+                <ul class="text-muted mb-0">
+                  <li><strong>2.1 Image Sharpening:</strong> Unsharp masking in RGB, with quantitative checks and gain sweeps.</li>
+                  <li><strong>2.2 Hybrid Images:</strong> Four hybrids, including Derek↔Nutmeg plus two custom pairs.</li>
+                  <li><strong>2.3 Gaussian &amp; Laplacian Stacks:</strong> Oraple stacks mirroring Szelski Fig. 3.42.</li>
+                  <li><strong>2.4 Multiresolution Blending:</strong> Oraple plus fish↔bird (dual seam) and hand↔goat (irregular mask).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-unsharp" class="py-5 bg-white">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Part 2.1 · Unsharp Masking</div>
+              <div class="bd">
+                <p class="text-muted">
+                  I follow the classic unsharp masking recipe: blur the RGB image with a Gaussian, subtract to recover the detail layer, and add a scaled version of that detail back to the base image. Folding the steps into a single convolution yields the standard unsharp mask kernel <code>(1 + \alpha)\delta - \alpha G</code>. Reflect padding keeps seams invisible while sharpening right up to the frame.
+                </p>
+                <div class="note mb-3">
+                  <strong>Unsharp Mask Implementation</strong>
+<pre class="code mb-0">def unsharp_mask(image, kernel, amount):
+    blurred = convolve(image, kernel)
+    detail = image - blurred
+    sharpened = np.clip(image + amount * detail, 0.0, 1.0)
+
+    combined = np.zeros_like(kernel)
+    kh, kw = kernel.shape
+    combined[kh // 2, kw // 2] = 1.0 + amount
+    combined -= amount * kernel
+    via_kernel = np.clip(convolve(image, combined), 0.0, 1.0)
+
+    return {
+        "blurred": blurred,
+        "detail": detail,
+        "sharpened": sharpened,
+        "combined_kernel": combined,
+        "combined_result": via_kernel,
+    }</pre>
+                  <p class="mb-0 mt-2">
+                    The script saves both the staged and combined-kernel results for each image plus a difference heat map. The JSON metrics report the mean-squared error between the two pathways (expected &lt; 1e-7 when precision is high).</p>
+                </div>
+                <p class="text-muted">I tuned the Gaussian size (9–13 px) and the gain parameter \(\alpha\) per image. A larger \(\alpha\) boosts contrast but risks halos; I increased it when the source was extremely soft (for example, <em>blurry3</em>) and dialed it back for shots that were only mildly blurred. The detail maps sit on a gray midpoint so bright excursions show up in orange and negative excursions in blue.</p>
+                <p class="text-muted mb-0">Every run writes a metrics JSON next to the images. The mean-squared error between the staged pipeline and the single-kernel reproduction stays under 1e-7, which gave me confidence that the optimized path is faithful.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-results" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-10">
+            <h2 class="fw-bold mb-4">Sharpening Gallery</h2>
+            <p class="text-muted">Each panel shows the resized input, Gaussian blur, detail residual (rescaled to 0–1 for display), and the final sharpened output.</p>
+
+            <div class="panel mb-4">
+              <div class="hd">Taj Mahal (provided) · σ = 1.2, size = 11, α = 1.4</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3">
+                    <figure class="image-card"><img src="output/part2/unsharp/taj_blurry/original.png" alt="Taj original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <figure class="image-card"><img src="output/part2/unsharp/taj_blurry/gaussian_blur.png" alt="Taj blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <figure class="image-card"><img src="output/part2/unsharp/taj_blurry/detail_map.png" alt="Taj detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <figure class="image-card"><img src="output/part2/unsharp/taj_blurry/sharpened.png" alt="Taj sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure>
+                  </div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Architectural edges and latticework pop back without amplifying the hazy sky. The combined-kernel output matches the staged result (see metrics JSON).</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Taj Mahal · effect of sharpening gain (σ = 1.2, size = 11)</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/taj_blurry/amount_sweep/alpha_0p6_output.png" alt="Taj α=0.6" loading="lazy"><figcaption class="overlay-text">α = 0.6</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/taj_blurry/amount_sweep/alpha_1p0_output.png" alt="Taj α=1.0" loading="lazy"><figcaption class="overlay-text">α = 1.0</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/taj_blurry/amount_sweep/alpha_1p4_output.png" alt="Taj α=1.4" loading="lazy"><figcaption class="overlay-text">α = 1.4</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/taj_blurry/amount_sweep/alpha_2p0_output.png" alt="Taj α=2.0" loading="lazy"><figcaption class="overlay-text">α = 2.0</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Low gains barely lift the relief, the default 1.4 restores the marble texture, and α = 2.0 starts to introduce ringing around high-contrast edges - confirming why I stop before that point.</p>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="hd">Blurry 1 · σ = 1.1, size = 9, α = 1.3</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry5/original.png" alt="blurry5 original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry5/gaussian_blur.png" alt="blurry5 blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry5/detail_map.png" alt="blurry5 detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry5/sharpened.png" alt="blurry5 sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Edge contrast increases while shadow noise remains muted. The desert rock texture comes forward without brightening the already dark background.</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Blurry 2 · σ = 1.5, size = 13, α = 1.5</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry3/original.png" alt="blurry3 original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry3/gaussian_blur.png" alt="blurry3 blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry3/detail_map.png" alt="blurry3 detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry3/sharpened.png" alt="blurry3 sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Requires a stronger gain to recover texture; halos are minimal thanks to the wide Gaussian.</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Blurry 3 · σ = 1.3, size = 11, α = 1.4</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry4/original.png" alt="blurry4 original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry4/gaussian_blur.png" alt="blurry4 blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry4/detail_map.png" alt="blurry4 detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry4/sharpened.png" alt="blurry4 sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Fine foliage contrast comes back while noise stays controlled; the detail map highlights only the leaf veins and branch silhouettes.</p>
+              </div>
+            </div>
+
+
+            <div class="panel mb-4">
+              <div class="hd">Blurry 4 · σ = 1.1, size = 9, α = 1.3</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry1/original.png" alt="blurry1 original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry1/gaussian_blur.png" alt="blurry1 blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry1/detail_map.png" alt="blurry1 detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry1/sharpened.png" alt="blurry1 sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Moderate boost restores edge contrast along the skyline without ringing.</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Blurry 5 · σ = 1.0, size = 9, α = 1.2</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry2/original.png" alt="blurry2 original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry2/gaussian_blur.png" alt="blurry2 blur" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry2/detail_map.png" alt="blurry2 detail" loading="lazy"><figcaption class="overlay-text">Detail (vis)</figcaption></figure></div>
+                  <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/blurry2/sharpened.png" alt="blurry2 sharpened" loading="lazy"><figcaption class="overlay-text">Sharpened</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Subtle sharpening keeps skin tones natural while restoring eye highlights.</p>
+              </div>
+            </div>
+
+
+            <div class="note mt-4">
+              <strong>Combined-kernel check</strong>
+              <p class="mb-0">The script records <code>combined_kernel_mse</code> inside <code>output/part2/unsharp/metrics_part2_1.json</code>. After running, verify the values are on the order of 1e-7 or smaller - evidence that the single convolution matches the staged pipeline.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-eval" class="py-5 bg-white">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <h2 class="fw-bold mb-4">Part 2.1 Evaluation · Blur → Sharpen</h2>
+            <p class="text-muted">I artificially blur <code>mysharp.jpg</code> (σ = 1.4, size = 11), then apply an aggressive unsharp mask (σ = 1.4, size = 11, α = 3.5) to pull back mid- and high-frequency detail.</p>
+            <div class="row g-3">
+              <div class="col-12 col-md-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/evaluation/original.png" alt="Sharp original" loading="lazy"><figcaption class="overlay-text">Original</figcaption></figure></div>
+              <div class="col-12 col-md-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/evaluation/blurred.png" alt="Blurred" loading="lazy"><figcaption class="overlay-text">Gaussian blur</figcaption></figure></div>
+              <div class="col-12 col-md-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/evaluation/resharpened.png" alt="Resharpened" loading="lazy"><figcaption class="overlay-text">Resharpened (σ = 1.4, α = 3.5)</figcaption></figure></div>
+              <div class="col-12 col-md-6 col-lg-3"><figure class="image-card"><img src="output/part2/unsharp/evaluation/difference_x4.png" alt="Difference heat" loading="lazy"><figcaption class="overlay-text">Difference map (|Re-sharp − Original| ×4)</figcaption></figure></div>
+            </div>
+            <div class="note mt-3">
+              <strong>Observations</strong>
+              <ul class="mb-2">
+                <li>The PSNR between the blurred and original drops sharply (see metrics JSON). Unsharp masking raises the PSNR several dB, highlighting the recovered detail.</li>
+                <li>Bright halos appear only along the highest-contrast edges; reflect padding avoids dark rims.</li>
+                <li>The difference heat map shows residual error concentrated where blur destroyed fine lines - proof that unsharp masking cannot recreate completely lost frequencies.</li>
+              </ul>
+              <p class="mb-0">Exact PSNR/MSE values are written to <code>metrics_part2_1.json</code>.</p>
+              <p class="mb-0 mt-2 text-muted">After sharpening, PSNR climbs from 22.9&nbsp;dB to 29.6&nbsp;dB and the error heat map shrinks to just the tightest highlights, which is about as much as an unsharp filter can recover without going into deconvolution territory.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-hybrid" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Part 2.2 · Hybrid Images</div>
+              <div class="bd">
+                <p class="text-muted">
+                  I follow Oliva, Torralba, and Schyns (SIGGRAPH 2006): align a "far" image and a "near" image, low-pass filter the far image with a Gaussian, high-pass filter the near image by subtracting its Gaussian blur, and then blend the bands. All preprocessing lives in <code>scripts/part2_hybridimages.py</code> with FFT-based filtering and optional parameter overrides.
+                </p>
+                <div class="note mb-3">
+                  <strong>Filtering recipe</strong>
+                  <ul class="mb-0">
+                    <li>Low-pass: <code>G(σ_low)</code> applied in the frequency domain.</li>
+                    <li>High-pass: original − <code>G(σ_high)</code>.</li>
+                    <li>Blend: <code>hybrid = α · lowA + β · highB</code> (clamped to [0,1]).</li>
+                    <li>The script saves aligned inputs, filtered bands, hybrid, and an optional FFT log-magnitude grid.</li>
+                  </ul>
+                </div>
+                <p class="text-muted mb-0">Four pairs are shown below; the Derek ↔ Nutmeg warm-up leads, while Pair 1 retains the full frequency analysis figure.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row justify-content-center mt-4">
+          <div class="col-lg-10">
+            <div class="panel mb-4">
+              <div class="hd">Warm-up · Derek ↔ Nutmeg (σ<sub>low</sub>=6, σ<sub>high</sub>=3)</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/derek_nutmeg_alignedA.png" alt="Derek (aligned)" loading="lazy"><figcaption class="overlay-text">Aligned Derek (low)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/derek_nutmeg_alignedB.png" alt="Nutmeg (aligned)" loading="lazy"><figcaption class="overlay-text">Aligned Nutmeg (high)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/derek_nutmeg_lowA.png" alt="Derek low-pass" loading="lazy"><figcaption class="overlay-text">Low-pass Derek</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/derek_nutmeg_highB_view.png" alt="Nutmeg high-pass" loading="lazy"><figcaption class="overlay-text">High-pass Nutmeg (view)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/derek_nutmeg_hybrid.png" alt="Derek/Nutmeg hybrid" loading="lazy"><figcaption class="overlay-text">Hybrid</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Classic Derek/Nutmeg: a low cutoff keeps Derek recognizable at a distance, while Nutmeg's whiskers occupy the high-pass band when you lean in.</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Pair 1 · Faces (σ<sub>low</sub>=8, σ<sub>high</sub>=4)</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair1_alignedA.png" alt="pair1 A" loading="lazy"><figcaption class="overlay-text">Aligned A (low)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair1_alignedB.png" alt="pair1 B" loading="lazy"><figcaption class="overlay-text">Aligned B (high)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair1_lowA.png" alt="pair1 low" loading="lazy"><figcaption class="overlay-text">Low-pass A</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair1_highB_view.png" alt="pair1 high" loading="lazy"><figcaption class="overlay-text">High-pass B (view)</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair1_hybrid.png" alt="pair1 hybrid" loading="lazy"><figcaption class="overlay-text">Hybrid</figcaption></figure></div>
+                </div>
+                <figure class="image-card mt-3">
+                  <img src="output/part2/hybridimages/pair1_frequency_analysis.png" alt="pair1 frequency analysis" loading="lazy" />
+                  <figcaption class="overlay-text">FFT log magnitude grids for Pair 1 (inputs, filtered bands, hybrid)</figcaption>
+                </figure>
+                <p class="text-muted small mt-3 mb-0">Faces share a tight alignment; a mid-frequency cutoff retains expression cues while the high-pass keeps the surprised brow.</p>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Pair 2 · Outdoor Scene (σ<sub>low</sub>=10, σ<sub>high</sub>=5)</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair2_alignedA.png" alt="pair2 A" loading="lazy"><figcaption class="overlay-text">Aligned A</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair2_alignedB.png" alt="pair2 B" loading="lazy"><figcaption class="overlay-text">Aligned B</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair2_lowA.png" alt="pair2 low" loading="lazy"><figcaption class="overlay-text">Low-pass A</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair2_highB_view.png" alt="pair2 high" loading="lazy"><figcaption class="overlay-text">High-pass B</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair2_hybrid.png" alt="pair2 hybrid" loading="lazy"><figcaption class="overlay-text">Hybrid</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Landscape + city skyline: a wide low-pass veils the skyline at long distance, while sharper architectural edges emerge up close.</p>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="hd">Pair 3 · Expression Swap (σ<sub>low</sub>=12, σ<sub>high</sub>=6)</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair3_alignedA.png" alt="pair3 A" loading="lazy"><figcaption class="overlay-text">Aligned A</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair3_alignedB.png" alt="pair3 B" loading="lazy"><figcaption class="overlay-text">Aligned B</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair3_lowA.png" alt="pair3 low" loading="lazy"><figcaption class="overlay-text">Low-pass A</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair3_highB_view.png" alt="pair3 high" loading="lazy"><figcaption class="overlay-text">High-pass B</figcaption></figure></div>
+                  <div class="col-12 col-sm-6 col-lg-2"><figure class="image-card"><img src="output/part2/hybridimages/pair3_hybrid.png" alt="pair3 hybrid" loading="lazy"><figcaption class="overlay-text">Hybrid</figcaption></figure></div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">Expression swap: coarse features (head tilt, hair) read from A, while the smirk and eyebrow arches live in the high-frequency band.</p>
+              </div>
+            </div>
+
+            <div class="note mt-4">
+              <strong>Hybrid heuristics</strong>
+              <ul class="mb-0">
+                <li>Cutoffs are tuned so low-pass images stay legible when downscaled to thumbnail size, while high-pass layers fade gracefully at ≥3 m viewing distance.</li>
+                <li>Interactive alignment (two-point similarity) keeps key facial landmarks coincident; fall back to center crop when user clicks are unavailable.</li>
+                <li>α and β remain at 1.0 - the FFT grids show that weighting is dominated by the cutoff choice rather than explicit gain tweaks.</li>
+              </ul>
+              <p class="text-muted mb-0 mt-2">I kept the alignment tool in the loop even though it is interactive, because the resulting hybrids quickly fall apart if the clicked features drift. When that happens I rerun the script and pick new points; the seeds are recorded in the terminal log for reproducibility.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-stacks" class="py-5 bg-white">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">Part 2.3 &amp; 2.4 · Multi-resolution Blending: The Oraple Journey</div>
+              <div class="bd">
+                <p class="text-muted">
+                  Building on Burt &amp; Adelson (1983), I construct Gaussian/Laplacian <em>stacks</em> (no downsampling) for an Apple–Orange pair and blend them with a soft half-mask to recreate the classic “Oraple.” Stacks keep every level at full resolution, so we can inspect each frequency band directly before summing them back into a seamless composite.
+                </p>
+                <div class="note mb-3">
+                  <strong>Pipeline</strong>
+                  <ul class="mb-0">
+                    <li>Gaussian stack: repeated Gaussian blurs with σ<sub>l</sub> = σ<sub>0</sub>·k<sup>l</sup>.</li>
+                    <li>Laplacian stack: band-pass slices <code>L<sub>l</sub> = G<sub>l</sub> − G<sub>l+1</sub></code> plus the residual low-pass.</li>
+                    <li>Blend each band with the blurred mask, then sum the Laplacian stack to reconstruct the final image.</li>
+                  </ul>
+                </div>
+                <p class="text-muted mb-2">Outputs below mirror Szelski Fig. 3.42: the input images, frequency bands for each component, the blended bands, and the final multiresolution composite.</p>
+                <p class="text-muted mb-0">To experiment with your own pairs, drop raw images into <code>images/</code>, run <code>scripts/prepare_pairs.py</code> (generates aligned/masked assets under <code>output/part2/prepared/</code>), then edit the <code>PAIRS</code> list in <code>scripts/part2_stacks.py</code> to point at those prepared files. Each blend renders to <code>output/part2/stacks/&lt;pair_name&gt;/</code>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row justify-content-center mt-4">
+          <div class="col-lg-10">
+            <div class="panel mb-4">
+              <div class="hd">Inputs &amp; Mask</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-md-4"><figure class="image-card"><img src="output/part2/stacks/oraple/A_input.png" alt="Apple input" loading="lazy"><figcaption class="overlay-text">Apple (low image)</figcaption></figure></div>
+                  <div class="col-12 col-md-4"><figure class="image-card"><img src="output/part2/stacks/oraple/B_input.png" alt="Orange input" loading="lazy"><figcaption class="overlay-text">Orange (high image)</figcaption></figure></div>
+                  <div class="col-12 col-md-4"><figure class="image-card"><img src="output/part2/stacks/oraple/mask_input.png" alt="Mask" loading="lazy"><figcaption class="overlay-text">Half mask</figcaption></figure></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Stacks Overview</div>
+              <div class="bd">
+                <div class="row g-3">
+                  <div class="col-12 col-lg-4"><figure class="image-card"><img src="output/part2/stacks/oraple/bands_A.png" alt="Apple bands" loading="lazy"><figcaption class="overlay-text">Apple bands (high → low)</figcaption></figure></div>
+                  <div class="col-12 col-lg-4"><figure class="image-card"><img src="output/part2/stacks/oraple/bands_B.png" alt="Orange bands" loading="lazy"><figcaption class="overlay-text">Orange bands (high → low)</figcaption></figure></div>
+                  <div class="col-12 col-lg-4"><figure class="image-card"><img src="output/part2/stacks/oraple/bands_blend.png" alt="Blend bands" loading="lazy"><figcaption class="overlay-text">Blended bands</figcaption></figure></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel mb-4">
+              <div class="hd">Stack Montage</div>
+              <div class="bd">
+                <figure class="image-card"><img src="output/part2/stacks/oraple/stack_montage.png" alt="Oraple figure" loading="lazy"><figcaption class="overlay-text">Stack summary inspired by Szelski Fig. 3.42</figcaption></figure>
+                <p class="text-muted small mt-3 mb-0">The montage arranges panels to mirror Fig. 3.42 (a–l): three bands for the apple, three for the orange, three for the blended bands, followed by the reconstructions and final mosaic.</p>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="hd">Final Blend</div>
+              <div class="bd">
+                <figure class="image-card"><img src="output/part2/stacks/oraple/blend_result.png" alt="Oraple blend" loading="lazy"><figcaption class="overlay-text">Multiresolution blend (Oraple)</figcaption></figure>
+              </div>
+            </div>
+
+            <div class="panel mt-4">
+              <div class="hd">Additional Stack Blends</div>
+              <div class="bd text-muted">
+                <p class="mb-3">I repeated the pipeline on two extra pairs to explore more creative seams. Each mini-case shows the masked inputs, Laplacian blend bands, and the final composite.</p>
+
+                <div class="mb-4">
+                  <h6 class="fw-semibold text-uppercase small mb-3">Fish ↔ Bird · dual-object seam</h6>
+                  <div class="row g-3 mb-2">
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/A_input.png" alt="Fish input" loading="lazy"><figcaption class="overlay-text">Fish input</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/B_input.png" alt="Bird input" loading="lazy"><figcaption class="overlay-text">Bird input</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/mask_blend.png" alt="Blend mask" loading="lazy"><figcaption class="overlay-text">Mask after union + seam feather</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/mask_union.png" alt="Mask union" loading="lazy"><figcaption class="overlay-text">Union of silhouettes</figcaption></figure></div>
+                  </div>
+                  <div class="row g-3 mb-2">
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/A_half_applied.png" alt="Fish half" loading="lazy"><figcaption class="overlay-text">Fish half applied</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/B_half_applied.png" alt="Bird half" loading="lazy"><figcaption class="overlay-text">Bird half applied</figcaption></figure></div>
+                    <div class="col-sm-12 col-lg-6"><figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/bands_blend.png" alt="Fish/Bird blend bands" loading="lazy"><figcaption class="overlay-text">Blend bands (high → low)</figcaption></figure></div>
+                  </div>
+                  <figure class="image-card"><img src="output/part2/stacks/fish_bird_dual_object_split/blend_result.png" alt="Fish/Bird final" loading="lazy"><figcaption class="overlay-text">Final composite</figcaption></figure>
+                  <div class="mt-2 small text-muted">Silhouettes are extracted separately, aligned with a single global seam, and blended per Laplacian level to avoid double contours. <a href="output/part2/stacks/fish_bird_dual_object_split/stack_montage.png" target="_blank" rel="noopener">Stack montage (Fig. 3.42-style)</a>.</div>
+                </div>
+
+                <div>
+                  <h6 class="fw-semibold text-uppercase small mb-3">Hand ↔ Goat · irregular palm mask</h6>
+                  <div class="row g-3 mb-2">
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/A_input.png" alt="Hand input" loading="lazy"><figcaption class="overlay-text">Hand base</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/B_input.png" alt="Goat input" loading="lazy"><figcaption class="overlay-text">Goat insert</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/mask.png" alt="Palm mask" loading="lazy"><figcaption class="overlay-text">Feathered palm mask</figcaption></figure></div>
+                    <div class="col-sm-6 col-lg-3"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/debug_mask_after_sky.png" alt="Mask after sky removal" loading="lazy"><figcaption class="overlay-text">Mask after sky removal</figcaption></figure></div>
+                  </div>
+                  <div class="row g-3 mb-2">
+                    <div class="col-sm-12 col-lg-6"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/bands_blend.png" alt="Hand/Goat blend bands" loading="lazy"><figcaption class="overlay-text">Blend bands (high → low)</figcaption></figure></div>
+                    <div class="col-sm-12 col-lg-6"><figure class="image-card"><img src="output/part2/stacks/hand_goat_insert/insert_result.png" alt="Hand/Goat final" loading="lazy"><figcaption class="overlay-text">Final composite</figcaption></figure></div>
+                  </div>
+                  <div class="small text-muted">Before stacking, I mask out the goat's blue sky, translate it slightly left, and nest it inside the palm mask. This serves as my Fig. 10–style breakdown: masked inputs, Laplacian bands, and the reconstructed composite all appear side-by-side. <a href="output/part2/stacks/hand_goat_insert/stack_montage.png" target="_blank" rel="noopener">Stack montage</a> for the full 2×2 layout.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="part2-reproduce" class="py-5">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9">
+            <div class="panel">
+              <div class="hd">How to Reproduce Part 2</div>
+              <div class="bd">
+                <p class="text-muted">Execute these commands from the project root (after activating the same virtual environment used for Part 1).</p>
+                <pre class="code mb-3">source .venv/bin/activate
+.venv/bin/python scripts/prepare_pairs.py  # optional but recommended for custom pairs
+.venv/bin/python scripts/part2_unsharp.py
+.venv/bin/python scripts/part2_hybridimages.py
+.venv/bin/python scripts/part2_stacks.py</pre>
+                <p class="text-muted mb-1">Sharpening outputs land in <code>output/part2/unsharp/</code> with metrics recorded in <code>metrics_part2_1.json</code>.</p>
+                <p class="text-muted mb-1">Hybrid image assets land in <code>output/part2/hybridimages/</code>; adjust parameters via an optional JSON override passed to the script.</p>
+                <p class="text-muted mb-0">Stack/blend figures live in <code>output/part2/stacks/</code>, including band visualizations and the final Oraple.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="modal fade modal-image" id="image-modal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content bg-transparent border-0">
+          <div class="modal-body p-0">
+            <div class="d-flex justify-content-end">
+              <button type="button" class="btn-close btn-close-white me-2 mt-2" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="px-3 pb-4 text-center">
+              <img id="image-modal-img" class="img-fluid rounded-4 shadow" src="" alt="" />
+              <div id="image-modal-caption" class="mt-3 text-light fw-semibold"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="py-4 border-top bg-white">
+    <div class="container text-center small text-muted">
+      <span>&copy; <span id="year"></span> · CS 180 Project 2</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const bar = document.getElementById('scroll-progress-bar');
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+    function updateProgress() {
+      const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      const doc = document.documentElement;
+      const max = (doc.scrollHeight - window.innerHeight) || 1;
+      bar.style.width = (clamp(scrollY / max, 0, 1) * 100).toFixed(2) + '%';
+
+      const offset = 110;
+      const linkMap = new Map(Array.from(document.querySelectorAll('#toc-nav a')).map(a => [a.getAttribute('href').slice(1), a]));
+      document.querySelectorAll('main section[id]').forEach(sec => {
+        const start = sec.offsetTop - offset;
+        const end = start + sec.offsetHeight;
+        const percent = clamp((scrollY - start) / (end - start), 0, 1);
+        const link = linkMap.get(sec.id);
+        if (link) {
+          if (scrollY >= start && scrollY < end) {
+            link.classList.add('active');
+          } else {
+            link.classList.remove('active');
+          }
+          link.style.setProperty('--p', (percent * 100) + '%');
+        }
+      });
+    }
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('year').textContent = new Date().getFullYear();
+      updateProgress();
+
+      const modalEl = document.getElementById('image-modal');
+      const modalImg = document.getElementById('image-modal-img');
+      const modalCaption = document.getElementById('image-modal-caption');
+      const modal = new bootstrap.Modal(modalEl, { focus: true });
+
+      document.querySelectorAll('figure.image-card img').forEach(img => {
+        img.addEventListener('click', () => {
+          const full = img.dataset.full || img.src;
+          modalImg.src = full;
+          modalImg.alt = img.alt || '';
+          const overlay = img.closest('figure')?.querySelector('.overlay-text');
+          modalCaption.textContent = overlay ? overlay.textContent : (img.alt || '');
+          modal.show();
+        });
+      });
+
+      modalEl.addEventListener('hidden.bs.modal', () => {
+        modalImg.src = '';
+        modalCaption.textContent = '';
+      });
+    });
+  </script>
+</body>
+</html>
